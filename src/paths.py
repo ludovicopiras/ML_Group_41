@@ -29,5 +29,3 @@ DATA_PROCESSED = PROJECT_ROOT / "data" / "processed"
 # Kaggle submission files: ML_Group_41_VersionXX.csv
 SUBMISSIONS = PROJECT_ROOT / "submissions"
 
-# Homework PDF, exported figures, tables
-REPORTS = PROJECT_ROOT / "reports"

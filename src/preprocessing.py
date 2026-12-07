@@ -1,7 +1,13 @@
-"""Apply a logged preprocessing recipe inside each training fold.
+"""Preprocessing and feature selection.
 
-`load_recipe` returns a frame and the recipe its log configures, and
-`FoldPreprocessor` fits that recipe on training rows and transforms any rows.
+Three parts:
+1. The course's preprocessing.py, unchanged: `load_recipe`, `FoldPreprocessor` and the
+   selectors `effect_scores`, `CorrelationFilter`, `Sequence`, `Vote`.
+2. `final_recipe`: the group's first recipe (October, preprocessing_nico). Superseded,
+   kept because the experiment notebooks use it.
+3. The official recipe, used by the final notebook and src/models.py:
+   `skewed_columns`, `Log1p`, `recipe` (V10 recipe) and `SelectionSequence`
+   (filter -> RFE -> L1, built on the course selectors of part 1).
 """
 
 from __future__ import annotations
@@ -20,9 +26,17 @@ from scipy.stats import chi2_contingency, pearsonr, pointbiserialr
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.experimental import enable_iterative_imputer  # noqa: F401
 from sklearn.impute import IterativeImputer, KNNImputer, SimpleImputer
+from sklearn.compose import ColumnTransformer, make_column_selector
+from sklearn.feature_selection import RFE, SelectFromModel
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import MinMaxScaler, OneHotEncoder
 from sklearn.preprocessing import OrdinalEncoder, RobustScaler, StandardScaler
 from sklearn.utils.validation import check_is_fitted
+
+# =========================================================================
+# Part 1. The course's preprocessing.py (unchanged)
+# =========================================================================
 
 
 # -------------------------------------------------------------------------
@@ -429,13 +443,11 @@ def _selector_class(name, scores):
     raise ValueError(f"{name} is not defined here nor in {', '.join(SELECTION_LIBRARIES)}")
 
 
-# -------------------------------------------------------------------------
-# Project recipe (Group 41), chosen in notebooks/experiments/preprocessing_nico.ipynb
-# -------------------------------------------------------------------------
-# Everything above is the course's preprocessing.py, unchanged. Below is the
-# recipe our preprocessing notebook selected, written as rules: every fill,
-# frequency and scale is refitted on the training rows of each fold by
-# FoldPreprocessor. The evidence for each choice is in docs/decisions.md.
+# =========================================================================
+# Part 2. First group recipe (preprocessing_nico, October): superseded by part 3,
+# kept for the experiment notebooks. Every fill, frequency and scale is refitted
+# on the training rows of each fold by FoldPreprocessor.
+# =========================================================================
 
 TARGET = "repeat_purchase_90d"
 DROPPED = ["customer_id", "purchase_date", "random_noise"]   # identifier, raw date, decoy
@@ -465,3 +477,76 @@ def final_recipe(frame):
         # Feature selection is decided in 05_features
         "strategy": None,
     }
+
+
+# =========================================================================
+# Part 3. Official recipe (notebook_submission_v10, Sections 4 and 6), as
+# scikit-learn steps: used by the final notebook and src/models.py
+# =========================================================================
+
+
+def skewed_columns(frame, threshold=1.0):
+    """Numeric columns with skewness above `threshold`: the log1p candidates (EDA rule)."""
+    return [c for c in frame.select_dtypes("number").columns if frame[c].skew() > threshold]
+
+
+class Log1p(BaseEstimator, TransformerMixin):
+    """log1p on the named columns, negatives clipped to 0 first. Stateless."""
+
+    def __init__(self, columns=()):
+        self.columns = columns
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        X = pd.DataFrame(X).copy()
+        cols = [c for c in self.columns if c in X.columns]
+        X[cols] = np.log1p(X[cols].clip(lower=0))
+        return X
+
+    def get_feature_names_out(self, input_features=None):
+        return np.asarray(input_features, dtype=object)
+
+
+def recipe(skewed, linear=True):
+    """V10 recipe: categorical block first (mode, one-hot with levels under 100 rows grouped), numeric block second
+    (log1p on the skewed columns, median, min-max). `linear=False` drops log1p and scaling for tree models,
+    which split on the order of a column and are not changed by them."""
+    numeric = ([("treat", Log1p(tuple(skewed)))] if linear else []) + [("fill", SimpleImputer(strategy="median"))]
+    numeric += [("scale", MinMaxScaler())] if linear else []
+    categorical = [("fill", SimpleImputer(strategy="most_frequent")),
+                   ("encode", OneHotEncoder(handle_unknown="infrequent_if_exist", drop="first", min_frequency=100,
+                                            sparse_output=False))]
+    return ColumnTransformer([("cat", Pipeline(categorical), make_column_selector(dtype_exclude="number")),
+                              ("num", Pipeline(numeric), make_column_selector(dtype_include="number"))])
+
+
+class SelectionSequence(BaseEstimator, TransformerMixin):
+    """Week 4 sequence of V10: correlation filter -> RFE -> L1, each on the columns the previous one kept.
+
+    For a 0/1 column Cramer's V equals |point-biserial r|, so `effect_scores` needs no categorical width here.
+    """
+
+    def __init__(self, k=35, redundancy=0.70, rfe_width=60, l1_C=0.1, random_state=42):
+        self.k = k
+        self.redundancy = redundancy
+        self.rfe_width = rfe_width
+        self.l1_C = l1_C
+        self.random_state = random_state
+
+    def fit(self, X, y):
+        frame = pd.DataFrame(np.asarray(X, dtype=float))
+        sequence = Sequence(
+            ("filter", CorrelationFilter(self.k, self.redundancy, scores=effect_scores)),
+            ("wrapper", RFE(LogisticRegression(max_iter=5000), n_features_to_select=self.rfe_width)),
+            ("embedded", SelectFromModel(LogisticRegression(l1_ratio=1, solver="liblinear", C=self.l1_C, max_iter=1000,
+                                                            random_state=self.random_state), threshold=1e-8)))
+        self.support_ = sequence.fit(frame, np.asarray(y)).get_support()
+        return self
+
+    def get_support(self):
+        return self.support_
+
+    def transform(self, X):
+        return np.asarray(X, dtype=float)[:, self.support_]

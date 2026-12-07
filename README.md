@@ -10,10 +10,10 @@ Data: [RicardoSantos0/ML_DSAA_Practicals](https://github.com/RicardoSantos0/ML_D
 
 ```
 data/raw/          original competition data
-notebooks/         final notebook, homework, experiments
-src/               helper functions used by the notebooks
-submissions/       Kaggle submission files
-docs/              decision log, Kaggle submissions log
+notebooks/         ML_Group_41_final.ipynb (delivery), homework, experiments
+src/               code used by the final notebook (cleaning, validation, preprocessing, features, models)
+submissions/       Kaggle submission files (final: Version19, Version10)
+docs/              project brief, Kaggle submissions log
 environment.yml    conda environment (machine_learning)
 ```
 

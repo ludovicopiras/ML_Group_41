@@ -1,15 +1,18 @@
-"""Feature engineering and feature selection.
+"""Feature engineering: the cycle features (features_cycle_ludovico).
 
-The cycle features of notebooks/experiments/features_cycle_ludovico.ipynb, written so a
-search can switch them on and off: `cycle_columns` adds every candidate column once,
-`FeatureSwitch` keeps the ones a configuration asks for.
+`add_cycle_columns` adds every candidate column to train and test once (month x region,
+region, days to the next RG17 peak, seasonal history); `FeatureSwitch` keeps the ones a
+model asks for, so a search can switch them on and off.
 """
 
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin
 
+from src.paths import DATA_RAW
+
 ALWAYS_DROP = ["customer_id", "purchase_date", "random_noise"]
+MIN_REGION_ROWS = 150  # regions with fewer training rows are grouped as "other"
 SEASONAL_COLUMNS = ["season_last_year", "season_share_years", "season_mean_count"]
 
 
@@ -69,17 +72,28 @@ def cycle_columns(frame, region, main_regions, seasonal):
     ).join(seasonal)
 
 
+def add_cycle_columns(X, test):
+    """Train features `X` and `test` with every candidate column; region from clientes.csv."""
+    clientes = pd.read_csv(DATA_RAW / "clientes.csv").set_index("customer_id")
+    region = clientes["commercial_region"].str.extract(r"(RG\d+)")[0].fillna("missing")
+    main_regions = region[X["customer_id"]].value_counts().loc[lambda s: s >= MIN_REGION_ROWS].index.tolist()
+    seasonal = seasonal_history(pd.concat([X, test])[["customer_id", "purchase_date"]],
+                                (X["purchase_date"].max(), test["purchase_date"].min()))
+    return cycle_columns(X, region, main_regions, seasonal), cycle_columns(test, region, main_regions, seasonal)
+
+
 class FeatureSwitch(BaseEstimator, TransformerMixin):
     """Keep the cycle columns a configuration asks for, then drop the identifiers.
 
-    `month_x_region` replaces the month with month x region (RG17 / other).
+    `month_x_region` replaces the month with month x region (RG17 / other); `month=False` drops the calendar.
     """
 
-    def __init__(self, month_x_region=False, region=False, next_peak=False, seasonal=False):
+    def __init__(self, month_x_region=False, region=False, next_peak=False, seasonal=False, month=True):
         self.month_x_region = month_x_region
         self.region = region
         self.next_peak = next_peak
         self.seasonal = seasonal
+        self.month = month
 
     def fit(self, X, y=None):
         return self
@@ -88,6 +102,7 @@ class FeatureSwitch(BaseEstimator, TransformerMixin):
         if self.month_x_region:
             X = X.assign(purchase_month=X["month_x_region"])
         drop = ALWAYS_DROP + ["month_x_region"]
+        drop += [] if self.month or self.month_x_region else ["purchase_month"]
         drop += [] if self.region else ["region"]
         drop += [] if self.next_peak else ["next_peak_rg17"]
         drop += [] if self.seasonal else SEASONAL_COLUMNS
