@@ -1,4 +1,7 @@
-"""Helpers for the open-ended section: drift between train and test (open_ended_drift.ipynb).
+"""Helpers for the open-ended section: drift between train and test.
+
+Used by section IV of notebooks/ML_Group_41_final.ipynb (standalone version:
+notebooks/experiments/open_ended_drift_ludovico.ipynb).
 
 Nothing here changes the official pipeline: the final model is still `src.models.final_model`.
 Adversarial validation (a classifier two-sample test) and permutation importance.
