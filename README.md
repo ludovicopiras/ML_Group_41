@@ -10,8 +10,10 @@ Data: [RicardoSantos0/ML_DSAA_Practicals](https://github.com/RicardoSantos0/ML_D
 
 ```
 data/raw/          original competition data
-notebooks/         ML_Group_41_final.ipynb (delivery), homework, experiments
-src/               code used by the final notebook (cleaning, validation, preprocessing, features, models)
+notebooks/         ML_Group_41_final.ipynb (delivery), open_ended_drift.ipynb (open-ended draft), homework, experiments
+src/               code used by the final notebook (cleaning, validation, preprocessing, features, models);
+                   open_ended.py for the drift study
+figures/           figures saved by open_ended_drift.ipynb
 submissions/       Kaggle submission files (final: Version19, Version10)
 docs/              project brief, Kaggle submissions log
 environment.yml    conda environment (machine_learning)
