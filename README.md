@@ -56,6 +56,7 @@ conda activate machine_learning
 jupyter notebook notebooks/ML_Group_41_final.ipynb
 ```
 
+To run the notebook, keep the whole repository: it imports `src/` and reads `results/` and `data/raw/`.
 The final notebook runs end to end in about 5 minutes. The model search (about 90 minutes,
 `notebooks/experiments/official_search_ludovico.ipynb`) is not re-run: its code is in the notebook, commented, and its
 results are read from `results/`. The deployment section rebuilds `submissions/ML_Group_41_Version19.csv` and checks
