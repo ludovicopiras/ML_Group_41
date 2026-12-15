@@ -2,6 +2,8 @@
 
 Machine Learning 2026/27 · NOVA IMS · Group 41 · Ludovico Piras, Nicolò Boscherini, Mattia Vannutelli
 
+Repository: https://github.com/ludovicopiras/ML_Group_41
+
 After each purchase, will the customer buy again within 90 days (`repeat_purchase_90d`)? A binary classification for
 the wholesaler *Everything & Then Some, Ltd.*, scored with F1 in a Kaggle competition.
 Data: [RicardoSantos0/ML_DSAA_Practicals](https://github.com/RicardoSantos0/ML_DSAA_Practicals) (`project/data/`).
