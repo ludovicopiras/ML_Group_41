@@ -2,7 +2,9 @@
 
 Machine Learning 2026/27 · NOVA IMS · Group 41 · Ludovico Piras, Nicolò Boscherini, Mattia Vannutelli
 
-Repository: https://github.com/ludovicopiras/ML_Group_41
+Repository: https://github.com/ludovicopiras/repeat-purchase-prediction (course name: ML_Group_41)
+
+**My contribution:** I led the modelling pipeline: the shared code in `src/` (cleaning, time-fold validation, features, final model, adversarial validation), the model search and ensembles, the threshold choice and the open-ended drift analysis.
 
 After each purchase, will the customer buy again within 90 days (`repeat_purchase_90d`)? A binary classification for
 the wholesaler *Everything & Then Some, Ltd.*, scored with F1 in a Kaggle competition.
